@@ -58,6 +58,17 @@ const hasCarryOverFormula = (table: Table): boolean => {
     return table.columns?.some(c => c.attributeType === 'dependent') || false;
 };
 
+const formatColumnDomainAndConstraint = (col: Column): string => {
+  let text = '';
+  if (col.valueDomain) {
+    text += `, Value Domain: "${col.valueDomain}"`;
+  }
+  if (col.constraint) {
+    text += `, Correlation Constraint: "${col.constraint}"`;
+  }
+  return text;
+};
+
 /**
  * テーブル内の値オブジェクトに関するマッピングとビジネスルール制約のテキスト表現を取得する
  */
@@ -79,13 +90,15 @@ const getVoConstraintsText = (table: Table, valueObjects: ValueObjectPreset[] = 
         text += `- Column group '${parentCol.name}' (${parentCol.type} VO) properties mapping:\n`;
         childCols.forEach(child => {
             if (child.voPropertyName) {
-                text += `  * '${child.voPropertyName}' maps to physical column '${child.name}'\n`;
+                const propPreset = voPreset.properties.find(p => p.name === child.voPropertyName);
+                const domain = propPreset?.valueDomain ?? child.valueDomain;
+                const constraint = propPreset?.constraint ?? child.constraint;
+                text += `  * '${child.voPropertyName}' maps to physical column '${child.name}'`;
+                if (domain) text += ` [Value Domain: "${domain}"]`;
+                if (constraint) text += ` [Correlation Constraint: "${constraint}"]`;
+                text += `\n`;
             }
         });
-
-        if (voPreset.description) {
-            text += `  * Business Rules/Constraints: "${voPreset.description}"\n`;
-        }
         text += '\n';
     });
 
@@ -121,11 +134,7 @@ export const buildSingleTablePrompt = (
 
         const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(c.id));
         const typeDesc = getColumnTypeDescription(c, tables);
-        prompt += `- Column ID: '${c.id}', Physics Name: '${c.name}', Data Type: '${typeDesc}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}`;
-        if (c.description) {
-            prompt += `, Description/Instruction: "${c.description}"`;
-        }
-        prompt += '\n';
+        prompt += `- Column ID: '${c.id}', Physics Name: '${c.name}', Data Type: '${typeDesc}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}${formatColumnDomainAndConstraint(c)}\n`;
     });
 
     const relevantFks = table.columns.map(c => {
@@ -213,9 +222,7 @@ export const buildSingleTableDerivationPrompt = (table: Table, allGeneratedData:
         if (c.attributeType === 'dependent') {
             prompt += `, (DERIVED) Formula: [${c.derivation || ''}]`;
         }
-        if (c.description) {
-            prompt += `, Description/Instruction: "${c.description}"`;
-        }
+        prompt += formatColumnDomainAndConstraint(c);
         prompt += '\n';
     });
     prompt += '\n';
@@ -318,11 +325,7 @@ export const buildAllTablesPrompt = (
 
             const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(c.id));
             const typeDesc = getColumnTypeDescription(c, tables);
-            prompt += `    - Column ID: '${c.id}', Physics Name: '${c.name}', Type: '${typeDesc}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}`;
-            if (c.description) {
-                prompt += `, Description/Instruction: "${c.description}"`;
-            }
-            prompt += '\n';
+            prompt += `    - Column ID: '${c.id}', Physics Name: '${c.name}', Type: '${typeDesc}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}${formatColumnDomainAndConstraint(c)}\n`;
         });
 
         const parentRows = parentData[table.id] || [];
@@ -420,9 +423,7 @@ export const buildAllTablesDerivationPrompt = (
             if (c.attributeType === 'dependent') {
                 prompt += `, (DERIVED) Formula: [${c.derivation || ''}]`;
             }
-            if (c.description) {
-                prompt += `, Description/Instruction: "${c.description}"`;
-            }
+            prompt += formatColumnDomainAndConstraint(c);
             prompt += '\n';
         });
 
@@ -497,9 +498,7 @@ export const buildStepDerivationPrompt = (
             if (c.attributeType === 'dependent') {
                 prompt += `, (DERIVED) Formula: [${c.derivation || ''}]${isTarget ? ' <-- TARGET FOR THIS STEP' : ''}`;
             }
-            if (c.description) {
-                prompt += `, Description/Instruction: "${c.description}"`;
-            }
+            prompt += formatColumnDomainAndConstraint(c);
             prompt += '\n';
         });
 

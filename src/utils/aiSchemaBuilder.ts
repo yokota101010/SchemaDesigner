@@ -28,7 +28,8 @@ export const buildSingleTableResponseSchema = (table: Table, parentData: Record<
         if (!includeDependent && col.attributeType === 'dependent' && !col.isFirstPhaseCalculable) return;
 
         let desc = `Value for column '${col.name}' (${col.type})`;
-        if (col.description) desc += ` [Business Rule/Instruction: ${col.description}]`;
+        if (col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
+        if (col.constraint) desc += ` [Correlation Constraint: ${col.constraint}]`;
         if (col.isPk) desc += ' [Primary Key - MUST BE UNIQUE]';
         
         const isColUnique = tableUqs.some(uq => uq.columnIds?.includes(col.id));
@@ -187,7 +188,8 @@ export const buildAllTablesResponseSchema = (tables: Table[], relationships: Rel
             if (col.attributeType === 'dependent') return;
 
             let desc = `Value for column '${col.name}' (${col.type})`;
-            if (col.description) desc += ` [Business Rule/Instruction: ${col.description}]`;
+            if (col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
+            if (col.constraint) desc += ` [Correlation Constraint: ${col.constraint}]`;
             if (col.isPk) desc += ' [Primary Key - MUST BE UNIQUE]';
             if (col.isFk) {
                 const ref = getFkReference(col.id, table.id, relationships);

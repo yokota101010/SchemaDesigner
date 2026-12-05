@@ -93,8 +93,8 @@ export const TableNode: React.FC<TableNodeProps> = ({
                                 if (col.isPk) titleParts.push("主キー(PK)");
                                 if (isColUnique) titleParts.push("ユニークキー(UK)");
                                 if (col.isFk) titleParts.push("外部キー(FK)");
-                                if (isDependent) titleParts.push(`導出項目: ${col.derivation}`);
-                                if (titleParts.length === 0) titleParts.push("独立項目");
+                                if (isDependent) titleParts.push(`従属: ${col.derivation}`);
+                                if (titleParts.length === 0) titleParts.push("独立");
                                 const titleText = titleParts.join(", ");
 
                                 return (

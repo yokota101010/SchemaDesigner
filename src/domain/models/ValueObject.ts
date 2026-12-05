@@ -1,11 +1,11 @@
 export interface ValueObjectPropertyPreset {
   name: string;
   type: string;
-  description: string;
+  valueDomain?: string;
+  constraint?: string;
 }
 
 export interface ValueObjectPreset {
   name: string;
-  description?: string;
   properties: ValueObjectPropertyPreset[];
 }

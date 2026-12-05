@@ -153,37 +153,42 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
                 )}
             </td>
 
-            {/* 説明 */}
-            <td className="px-3 py-1.5">
-                <div className="relative flex items-center group/input">
-                    <input
-                        type="text"
-                        value={col.description || ''}
-                        disabled={col.isVoProperty}
-                        onChange={(e) => updateColumn(editingTable.id, col.id, 'description', e.target.value)}
-                        className={`w-full border border-gray-200 rounded pl-2 pr-7 py-1 focus:ring-1 focus:ring-blue-500 outline-none text-xs ${col.isVoProperty ? 'bg-gray-100/50 text-gray-400 cursor-not-allowed border-gray-100' : 'bg-white'}`}
-                        placeholder={col.isVoProperty ? '' : "例: 有効/無効、1〜50の範囲"}
-                    />
-                    {!col.isVoProperty && (
-                        <button
-                            type="button"
-                            onClick={() => setDetailEditConfig({
-                                columnId: col.id,
-                                columnName: col.name,
-                                field: 'description',
-                                title: '説明',
-                                value: col.description || ''
-                            })}
-                            className="absolute right-1.5 text-gray-400 hover:text-blue-500 opacity-0 group-hover/input:opacity-100 focus:opacity-100 transition-opacity p-0.5 cursor-pointer"
-                            title="詳細編集を開く"
-                        >
-                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                        </button>
-                    )}
-                </div>
-            </td>
+            {/* 定義域・相関制約 */}
+            {([
+                { field: 'valueDomain' as const, title: '定義域', placeholder: '例: 0以上の整数、有効/無効', value: col.valueDomain || '' },
+                { field: 'constraint' as const, title: '相関制約', placeholder: "例: ステータス='配送済'時は必須", value: col.constraint || '' }
+            ]).map(({ field, title, placeholder, value }) => (
+                <td key={field} className="px-3 py-1.5">
+                    <div className="relative flex items-center group/input">
+                        <input
+                            type="text"
+                            value={value}
+                            disabled={col.isVoProperty}
+                            onChange={(e) => updateColumn(editingTable.id, col.id, field, e.target.value)}
+                            className={`w-full border border-gray-200 rounded pl-2 pr-7 py-1 focus:ring-1 focus:ring-blue-500 outline-none text-xs ${col.isVoProperty ? 'bg-gray-100/50 text-gray-400 cursor-not-allowed border-gray-100' : 'bg-white'}`}
+                            placeholder={col.isVoProperty ? '' : placeholder}
+                        />
+                        {!col.isVoProperty && (
+                            <button
+                                type="button"
+                                onClick={() => setDetailEditConfig({
+                                    columnId: col.id,
+                                    columnName: col.name,
+                                    field,
+                                    title,
+                                    value
+                                })}
+                                className="absolute right-1.5 text-gray-400 hover:text-blue-500 opacity-0 group-hover/input:opacity-100 focus:opacity-100 transition-opacity p-0.5 cursor-pointer"
+                                title="詳細編集を開く"
+                            >
+                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                        )}
+                    </div>
+                </td>
+            ))}
 
             {/* 詳細設定 (導出) */}
             {hasDependentColumn && (

@@ -4,7 +4,7 @@ import { X } from '../../Icons';
 export interface DetailEditConfig {
     columnId: string;
     columnName: string;
-    field: 'derivation' | 'description';
+    field: 'derivation' | 'valueDomain' | 'constraint';
     title: string;
     value: string;
 }

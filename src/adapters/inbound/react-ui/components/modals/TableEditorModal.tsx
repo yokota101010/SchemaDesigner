@@ -55,8 +55,8 @@ export const TableEditorModal: React.FC<TableEditorModalProps> = ({
     // カラムの中に「導出項目」が1つでも存在するか判定
     const hasDependentColumn = editingTable.columns.some(c => c.attributeType === 'dependent');
 
-    // 動的にテーブルの最小幅を計算 (基本列幅[導出あり1020px / なし840px] ＋ 1列のFKごとに192px追加 ＋ 1列のUQごとに96px追加)
-    const baseWidth = hasDependentColumn ? 1020 : 840;
+    // 動的にテーブルの最小幅を計算 (基本列幅[導出あり1200px / なし1020px] ＋ 1列のFKごとに192px追加 ＋ 1列のUQごとに96px追加)
+    const baseWidth = hasDependentColumn ? 1200 : 1020;
     const tableMinWidth = baseWidth + (tableRels.length * 192) + (tableUqs.length * 96);
 
     const handleSaveDetail = (value: string) => {
@@ -134,11 +134,11 @@ export const TableEditorModal: React.FC<TableEditorModalProps> = ({
                             </div>
                         </div>
                         <div className="w-full">
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">テーブル全体のビジネスルール・制約条件 (任意)</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-1.5">エンティティ間の相関制約・ビジネスルール (任意)</label>
                             <textarea
                                 value={editingTable.description || ''}
                                 onChange={(e) => updateTableDescription(editingTable.id, e.target.value)}
-                                placeholder="例：月末資産残高は、各口座の月末残高の合計値と一致しなければならない。注文ステータスが'配送済'の場合、配送日時は必須。"
+                                placeholder="例：月末資産残高は、各口座の月末残高の合計値と一致しなければならない。同一ユーザーの予約期間は重複してはならない。"
                                 rows={2}
                                 className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow text-sm resize-y"
                             />
@@ -190,8 +190,9 @@ export const TableEditorModal: React.FC<TableEditorModalProps> = ({
                                         <th className="px-3 py-2 text-center" style={{ width: '45px', minWidth: '45px' }}>PK</th>
                                         <th className="px-3 py-2" style={{ width: '180px', minWidth: '180px' }}>カラム名</th>
                                         <th className="px-3 py-2" style={{ width: '130px', minWidth: '130px' }}>データ型</th>
-                                        <th className="px-3 py-2" style={{ width: '110px', minWidth: '110px' }}>区分</th>
-                                        <th className="px-3 py-2" style={{ width: '160px', minWidth: '160px' }}>説明</th>
+                                        <th className="px-3 py-2" style={{ width: '110px', minWidth: '110px' }}>属性区分</th>
+                                        <th className="px-3 py-2" style={{ width: '160px', minWidth: '160px' }}>定義域</th>
+                                        <th className="px-3 py-2" style={{ width: '180px', minWidth: '180px' }}>相関制約</th>
                                         {hasDependentColumn && (
                                             <th className="px-3 py-2" style={{ width: '180px', minWidth: '180px' }}>詳細設定 (導出)</th>
                                         )}

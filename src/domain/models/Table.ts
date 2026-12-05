@@ -13,7 +13,8 @@ export interface Column {
   attributeType: 'independent' | 'dependent';
   derivation: string;
   isVisible: boolean;
-  description?: string;
+  valueDomain?: string;
+  constraint?: string;
   isSelfContainedDependent?: boolean;
   isFirstPhaseCalculable?: boolean;
   // 値オブジェクト関連

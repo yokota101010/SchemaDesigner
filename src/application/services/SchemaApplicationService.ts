@@ -197,7 +197,8 @@ export class SchemaApplicationService implements SchemaUseCase {
                   attributeType: 'independent',
                   derivation: '',
                   isVisible: true,
-                  description: prop.description,
+                  valueDomain: prop.valueDomain || '',
+                  constraint: prop.constraint || '',
                   parentColumnId: colId,
                   isVoProperty: true,
                   voPropertyName: prop.name
@@ -606,7 +607,8 @@ export class SchemaApplicationService implements SchemaUseCase {
               attributeType: backup?.attributeType ?? 'independent',
               derivation: backup?.derivation ?? '',
               isVisible: backup?.isVisible ?? true,
-              description: prop.description,
+              valueDomain: prop.valueDomain || '',
+              constraint: prop.constraint || '',
               parentColumnId: col.id,
               isVoProperty: true,
               voPropertyName: prop.name

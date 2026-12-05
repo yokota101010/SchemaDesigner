@@ -4,6 +4,10 @@ import { Relationship } from '../domain/models/Relationship';
 import { ValueObjectPreset } from '../domain/models/ValueObject';
 import { Aggregate, AggregateData } from '../domain/models/Aggregate';
 
+const formatMdCell = (text?: string): string => {
+  return text ? text.replace(/\r?\n/g, '<br />') : '';
+};
+
 /**
  * プロジェクトの設計データを GitHub Spec Kit が解釈しやすい Markdown 形式に変換します。
  * 末尾に本ツールでのインポート復元用 JSON を埋め込みます。
@@ -81,10 +85,9 @@ export function generateMarkdown(projectData: ProjectData): string {
 
     valueObjects.forEach(vo => {
       md += `### \`${vo.name}\`\n`;
-      md += `**ビジネスルール・制約条件**:\n${vo.description || '特になし'}\n\n`;
       md += `**プロパティ構成**:\n\n`;
-      md += `| プロパティ名 | データ型 | 説明 |\n`;
-      md += `| :--- | :--- | :--- |\n`;
+      md += `| プロパティ名 | データ型 | 定義域 | 相関制約 |\n`;
+      md += `| :--- | :--- | :--- | :--- |\n`;
       vo.properties.forEach(prop => {
         let displayPropType = prop.type;
         if (prop.type && prop.type.startsWith('FK:')) {
@@ -99,7 +102,7 @@ export function generateMarkdown(projectData: ProjectData): string {
             }
           }
         }
-        md += `| \`${prop.name}\` | \`${displayPropType}\` | ${prop.description || ''} |\n`;
+        md += `| \`${prop.name}\` | \`${displayPropType}\` | ${formatMdCell(prop.valueDomain)} | ${formatMdCell(prop.constraint)} |\n`;
       });
       md += `\n`;
     });
@@ -117,13 +120,20 @@ export function generateMarkdown(projectData: ProjectData): string {
     md += `* ビュー分類: ${viewPaneText}\n\n`;
 
     if (table.description && table.description.trim() !== '') {
-      md += `**テーブル全体のビジネスルール・制約条件**:\n${table.description}\n\n`;
+      md += `**エンティティ間の相関制約・ビジネスルール**:\n${table.description}\n\n`;
     }
+
+    const hasDependentColumn = table.columns.some(c => c.attributeType === 'dependent');
 
     // カラム定義の表
     md += `#### スキーマ定義\n\n`;
-    md += `| カラム名 (物理) | データ型 | PK | FK | UQ | 区分 | カラム定義・ビジネスルール |\n`;
-    md += `| :--- | :--- | :---: | :---: | :---: | :--- | :--- |\n`;
+    if (hasDependentColumn) {
+      md += `| カラム名 (物理) | データ型 | PK | FK | UQ | 属性区分 | 定義域 | 相関制約 | 導出式 |\n`;
+      md += `| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :--- |\n`;
+    } else {
+      md += `| カラム名 (物理) | データ型 | PK | FK | UQ | 属性区分 | 定義域 | 相関制約 |\n`;
+      md += `| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- |\n`;
+    }
 
     table.columns.forEach(col => {
       const pk = col.isPk ? '✅' : '';
@@ -162,19 +172,27 @@ export function generateMarkdown(projectData: ProjectData): string {
       }
       const uq = uqLabels.join(', ');
 
-      const attrType = col.attributeType === 'dependent' ? '導出項目' : '独立';
-      
-      // 説明とルール構築
-      let desc = col.description || '';
-      if (col.attributeType === 'dependent' && col.derivation) {
-        desc += `\n* 導出式: \`${col.derivation}\``;
+      const attrType = col.attributeType === 'dependent' ? '従属' : '独立';
+
+      let colNameCell = `\`${col.name}\``;
+      if (col.isVoProperty && col.parentColumnId) {
+        const parentCol = table.columns.find(c => c.id === col.parentColumnId);
+        const voName = parentCol?.type;
+        const propName = col.voPropertyName;
+        if (voName && propName) {
+          colNameCell = `└─ \`${col.name}\` (\`${voName}.${propName}\`)`;
+        } else if (propName) {
+          colNameCell = `└─ \`${col.name}\` (\`${propName}\`)`;
+        } else {
+          colNameCell = `└─ \`${col.name}\``;
+        }
       }
-      if (col.isVoProperty && col.voPropertyName) {
-        desc += `\n* 値オブジェクト \`${col.voPropertyName}\` の展開カラム`;
-      }
-      
-      // テーブル表記内の改行を <br /> に変換してMarkdown崩れを防ぐ
-      const safeDesc = desc.replace(/\r?\n/g, '<br />');
+
+      const valueDomainCell = formatMdCell(col.valueDomain);
+      const constraintCell = formatMdCell(col.constraint);
+      const derivationCell = col.attributeType === 'dependent' && col.derivation
+        ? `\`${formatMdCell(col.derivation)}\``
+        : '';
 
       let displayType = col.type;
       if (col.type && col.type.startsWith('FK:')) {
@@ -190,7 +208,11 @@ export function generateMarkdown(projectData: ProjectData): string {
         }
       }
 
-      md += `| \`${col.name}\` | \`${displayType}\` | ${pk} | ${fk} | ${uq} | ${attrType} | ${safeDesc} |\n`;
+      if (hasDependentColumn) {
+        md += `| ${colNameCell} | \`${displayType}\` | ${pk} | ${fk} | ${uq} | ${attrType} | ${valueDomainCell} | ${constraintCell} | ${derivationCell} |\n`;
+      } else {
+        md += `| ${colNameCell} | \`${displayType}\` | ${pk} | ${fk} | ${uq} | ${attrType} | ${valueDomainCell} | ${constraintCell} |\n`;
+      }
     });
     md += `\n`;
 
