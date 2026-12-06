@@ -3,6 +3,7 @@ import { Table, Column } from '../domain/models/Table';
 import { Relationship } from '../domain/models/Relationship';
 import { ValueObjectPreset } from '../domain/models/ValueObject';
 import { Aggregate, AggregateData } from '../domain/models/Aggregate';
+import { isDependentAttribute } from '../utils/schemaUtils';
 
 const formatMdCell = (text?: string): string => {
   return text ? text.replace(/\r?\n/g, '<br />') : '';
@@ -113,6 +114,10 @@ export function generateMarkdown(projectData: ProjectData): string {
   // 4. テーブル・カラム定義 (Tables & Columns)
   md += `## 3. テーブル定義 (Tables & Columns)\n\n`;
   md += `データベースの各テーブル定義およびビジネスルールです。\n\n`;
+  md += `> **属性区分の定義**:\n`;
+  md += `> - **独立**: 外部から入力・永続化される基本属性。\n`;
+  md += `> - **論理従属**: DBに物理的な格納場所を持たず、参照時に都度算出する属性（DDLのテーブル列には含めない。テストデータ上の値は算出ロジック検証用）。\n`;
+  md += `> - **物理従属**: DBに物理カラムとして格納し、所属するドメイン集約の create / update 時に算出・更新する属性（別集約からの連動更新が必要な場合は「エンティティ間の相関制約・ビジネスルール」のトリガーイベントに従う）。\n\n`;
 
   tables.forEach(table => {
     md += `### テーブル: \`${table.name}\`\n`;
@@ -123,7 +128,7 @@ export function generateMarkdown(projectData: ProjectData): string {
       md += `**エンティティ間の相関制約・ビジネスルール**:\n${table.description}\n\n`;
     }
 
-    const hasDependentColumn = table.columns.some(c => c.attributeType === 'dependent');
+    const hasDependentColumn = table.columns.some(c => isDependentAttribute(c.attributeType));
 
     // カラム定義の表
     md += `#### スキーマ定義\n\n`;
@@ -172,7 +177,11 @@ export function generateMarkdown(projectData: ProjectData): string {
       }
       const uq = uqLabels.join(', ');
 
-      const attrType = col.attributeType === 'dependent' ? '従属' : '独立';
+      const attrType = col.attributeType === 'logical_dependent'
+        ? '論理従属'
+        : col.attributeType === 'physical_dependent'
+          ? '物理従属'
+          : '独立';
 
       let colNameCell = `\`${col.name}\``;
       if (col.isVoProperty && col.parentColumnId) {
@@ -190,7 +199,7 @@ export function generateMarkdown(projectData: ProjectData): string {
 
       const valueDomainCell = formatMdCell(col.valueDomain);
       const constraintCell = formatMdCell(col.constraint);
-      const derivationCell = col.attributeType === 'dependent' && col.derivation
+      const derivationCell = isDependentAttribute(col.attributeType) && col.derivation
         ? `\`${formatMdCell(col.derivation)}\``
         : '';
 

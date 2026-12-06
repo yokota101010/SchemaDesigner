@@ -1,7 +1,7 @@
 import React from 'react';
 import { Key, Eye, EyeOff, Trash2 } from '../../Icons';
 import { DATA_TYPES, ATTRIBUTE_TYPES } from '../../../../../../constants';
-import { isVoParentColumn } from '../../../../../../utils/schemaUtils';
+import { isVoParentColumn, isDependentAttribute } from '../../../../../../utils/schemaUtils';
 
 interface ColumnRowProps {
     col: Column;
@@ -146,7 +146,13 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
                     <select
                         value={col.attributeType || 'independent'}
                         onChange={(e) => updateColumn(editingTable.id, col.id, 'attributeType', e.target.value)}
-                        className={`w-full border border-gray-200 rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 outline-none text-xs bg-white cursor-pointer ${col.attributeType === 'dependent' ? 'bg-orange-50 text-orange-800' : ''}`}
+                        className={`w-full border border-gray-200 rounded px-2 py-1 focus:ring-1 focus:ring-blue-500 outline-none text-xs cursor-pointer ${
+                            col.attributeType === 'logical_dependent'
+                                ? 'bg-orange-50 text-orange-800'
+                                : col.attributeType === 'physical_dependent'
+                                    ? 'bg-teal-50 text-teal-800'
+                                    : 'bg-white'
+                        }`}
                     >
                         {ATTRIBUTE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                     </select>
@@ -193,7 +199,7 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
             {/* 詳細設定 (導出) */}
             {hasDependentColumn && (
                 <td className="px-3 py-1.5">
-                    {col.attributeType === 'dependent' && !isVoParent ? (
+                    {isDependentAttribute(col.attributeType) && !isVoParent ? (
                         <div className="relative flex items-center group/input">
                             <input
                                 type="text"

@@ -86,28 +86,33 @@ export const TableNode: React.FC<TableNodeProps> = ({
                         <tr className="h-[30px] box-border">
                             <th className="px-2 py-1 border-b border-gray-200 w-8 text-center text-gray-400">#</th>
                             {getVisibleColumns(table).map(col => {
-                                const isDependent = col.attributeType === 'dependent';
+                                const isLogical = col.attributeType === 'logical_dependent';
+                                const isPhysical = col.attributeType === 'physical_dependent';
                                 const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(col.id));
 
                                 const titleParts: string[] = [];
                                 if (col.isPk) titleParts.push("主キー(PK)");
                                 if (isColUnique) titleParts.push("ユニークキー(UK)");
                                 if (col.isFk) titleParts.push("外部キー(FK)");
-                                if (isDependent) titleParts.push(`従属: ${col.derivation}`);
+                                if (isLogical) titleParts.push(`論理従属: ${col.derivation}`);
+                                if (isPhysical) titleParts.push(`物理従属: ${col.derivation}`);
                                 if (titleParts.length === 0) titleParts.push("独立");
                                 const titleText = titleParts.join(", ");
 
                                 return (
                                     <th 
                                         key={col.id} 
-                                        className={`px-2 py-1 border-b border-gray-200 border-l border-gray-100 min-w-[80px] ${isDependent ? 'bg-orange-50/50 text-orange-800' : ''}`}
+                                        className={`px-2 py-1 border-b border-gray-200 border-l border-gray-100 min-w-[80px] ${
+                                            isLogical ? 'bg-orange-50/50 text-orange-800' : isPhysical ? 'bg-teal-50/50 text-teal-800' : ''
+                                        }`}
                                         title={titleText}
                                     >
                                         <div className="flex items-center gap-1.5">
                                             {col.isPk && <Key className="w-3 h-3 text-yellow-500 flex-shrink-0" />}
                                             {isColUnique && <KeyRound className="w-3 h-3 text-purple-500 flex-shrink-0" />}
                                             {col.isFk && <LinkIcon className="w-3 h-3 text-gray-400 flex-shrink-0" />}
-                                            {isDependent && <FunctionSquare className="w-3 h-3 text-orange-500 flex-shrink-0" />}
+                                            {isLogical && <FunctionSquare className="w-3 h-3 text-orange-500 flex-shrink-0" />}
+                                            {isPhysical && <FunctionSquare className="w-3 h-3 text-teal-600 flex-shrink-0" />}
                                             <span>{getDisplayColumnName(col, table)}</span>
                                         </div>
                                     </th>
@@ -125,7 +130,13 @@ export const TableNode: React.FC<TableNodeProps> = ({
                                     {getVisibleColumns(table).map(col => {
                                         const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(col.id));
                                         return (
-                                            <td key={col.id} className={`p-0 border-b border-gray-100 border-l border-gray-50 ${col.attributeType === 'dependent' ? 'bg-orange-50/10' : ''}`}>
+                                            <td key={col.id} className={`p-0 border-b border-gray-100 border-l border-gray-50 ${
+                                                col.attributeType === 'logical_dependent'
+                                                    ? 'bg-orange-50/10'
+                                                    : col.attributeType === 'physical_dependent'
+                                                        ? 'bg-teal-50/10'
+                                                        : ''
+                                            }`}>
                                                 <input 
                                                     type="text" 
                                                     value={row[col.id] || ''}

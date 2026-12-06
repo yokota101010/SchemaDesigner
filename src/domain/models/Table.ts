@@ -1,3 +1,5 @@
+export type AttributeType = 'independent' | 'logical_dependent' | 'physical_dependent';
+
 export interface ColumnReference {
   tableId: string;
   columnId: string;
@@ -10,7 +12,7 @@ export interface Column {
   isPk: boolean;
   isUnique?: boolean;
   isFk: boolean;
-  attributeType: 'independent' | 'dependent';
+  attributeType: AttributeType;
   derivation: string;
   isVisible: boolean;
   valueDomain?: string;

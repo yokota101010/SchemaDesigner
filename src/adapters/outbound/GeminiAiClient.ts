@@ -3,6 +3,7 @@ import { Table, Relationship, ValueObjectPreset, Column } from '../../domain/mod
 import { buildSingleTableResponseSchema, buildSingleTableDerivationSchema, buildInitialValueParsingSchema, buildAllTablesResponseSchema, buildAllTablesDerivationSchema, buildStepDerivationSchema } from '../../utils/aiSchemaBuilder';
 import { buildSingleTablePrompt, buildSingleTableDerivationPrompt, buildInitialValueParsingPrompt, buildAllTablesPrompt, buildAllTablesDerivationPrompt, buildStepDerivationPrompt } from '../../utils/aiPromptBuilder';
 import { mergeMockRows, ensureReferentialIntegrity } from '../../utils/mockDataMerger';
+import { isDependentAttribute } from '../../utils/schemaUtils';
 
 const getModel = () => {
   if (typeof localStorage !== 'undefined') {
@@ -73,7 +74,7 @@ export class GeminiAiClient implements AiClient {
         const finalRows = mergeMockRows(existingRows, generatedRows, pkCols);
 
         // 導出カラムの初期値（null）を設定する
-        const dependentCols = table.columns.filter(c => c.attributeType === 'dependent' && !table.columns.some(x => x.parentColumnId === c.id));
+        const dependentCols = table.columns.filter(c => isDependentAttribute(c.attributeType) && !table.columns.some(x => x.parentColumnId === c.id));
         allGeneratedData[table.id] = finalRows.map(row => {
           const updatedRow = { ...row };
           dependentCols.forEach(col => {
@@ -134,7 +135,7 @@ export class GeminiAiClient implements AiClient {
       tables.forEach(table => {
         const rows = allGeneratedData[table.id] || [];
         const uncomputedCols = table.columns.filter(c => {
-          if (c.attributeType !== 'dependent') return false;
+          if (!isDependentAttribute(c.attributeType)) return false;
           if (table.columns.some(x => x.parentColumnId === c.id)) return false;
           // 行の中に null または undefined の項目が存在するか
           return rows.some(r => r[c.id] === null || r[c.id] === undefined);
@@ -176,7 +177,7 @@ export class GeminiAiClient implements AiClient {
         // 残りの null カラムを全件 target とする
         tables.forEach(table => {
           const rows = allGeneratedData[table.id] || [];
-          const remaining = table.columns.filter(c => c.attributeType === 'dependent' && rows.some(r => r[c.id] === null || r[c.id] === undefined)).map(c => c.id);
+          const remaining = table.columns.filter(c => isDependentAttribute(c.attributeType) && rows.some(r => r[c.id] === null || r[c.id] === undefined)).map(c => c.id);
           if (remaining.length > 0) {
             targetColsMap[table.id] = remaining;
             totalTargetCols += remaining.length;
@@ -222,7 +223,7 @@ export class GeminiAiClient implements AiClient {
           const tableData = calculatedData[table.id] || {};
           const calculatedRows = Array.isArray(tableData.rows) ? tableData.rows : [];
           const currentTableData = allGeneratedData[table.id] || [];
-          const pkCols = table.columns.filter(col => col.isPk && col.attributeType !== 'dependent');
+          const pkCols = table.columns.filter(col => col.isPk && !isDependentAttribute(col.attributeType));
 
           allGeneratedData[table.id] = currentTableData.map((row, idx) => {
             let match = null;

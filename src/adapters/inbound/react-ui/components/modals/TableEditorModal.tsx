@@ -4,6 +4,7 @@ import { OrderBySettings } from './table-editor/OrderBySettings';
 import { ColumnRow } from './table-editor/ColumnRow';
 import { DetailEditPopup, DetailEditConfig } from './table-editor/DetailEditPopup';
 import { Table, UniqueKey, Relationship, OrderBy, Column, ValueObjectPreset } from '../../../../domain/models';
+import { isDependentAttribute } from '../../../../../utils/schemaUtils';
 
 interface TableEditorModalProps {
     editingTable: Table | null;
@@ -52,11 +53,11 @@ export const TableEditorModal: React.FC<TableEditorModalProps> = ({
     // ユニークキー制約のリストを取得
     const tableUqs = editingTable.uniqueKeys || [];
 
-    // カラムの中に「導出項目」が1つでも存在するか判定
-    const hasDependentColumn = editingTable.columns.some(c => c.attributeType === 'dependent');
+    // カラムの中に従属項目（論理従属・物理従属）が1つでも存在するか判定
+    const hasDependentColumn = editingTable.columns.some(c => isDependentAttribute(c.attributeType));
 
-    // 動的にテーブルの最小幅を計算 (基本列幅[導出あり1200px / なし1020px] ＋ 1列のFKごとに192px追加 ＋ 1列のUQごとに96px追加)
-    const baseWidth = hasDependentColumn ? 1200 : 1020;
+    // 動的にテーブルの最小幅を計算 (基本列幅[導出あり1210px / なし1030px] ＋ 1列のFKごとに192px追加 ＋ 1列のUQごとに96px追加)
+    const baseWidth = hasDependentColumn ? 1210 : 1030;
     const tableMinWidth = baseWidth + (tableRels.length * 192) + (tableUqs.length * 96);
 
     const handleSaveDetail = (value: string) => {
@@ -190,7 +191,7 @@ export const TableEditorModal: React.FC<TableEditorModalProps> = ({
                                         <th className="px-3 py-2 text-center" style={{ width: '45px', minWidth: '45px' }}>PK</th>
                                         <th className="px-3 py-2" style={{ width: '180px', minWidth: '180px' }}>カラム名</th>
                                         <th className="px-3 py-2" style={{ width: '130px', minWidth: '130px' }}>データ型</th>
-                                        <th className="px-3 py-2" style={{ width: '110px', minWidth: '110px' }}>属性区分</th>
+                                        <th className="px-3 py-2" style={{ width: '120px', minWidth: '120px' }}>属性区分</th>
                                         <th className="px-3 py-2" style={{ width: '160px', minWidth: '160px' }}>定義域</th>
                                         <th className="px-3 py-2" style={{ width: '180px', minWidth: '180px' }}>相関制約</th>
                                         {hasDependentColumn && (

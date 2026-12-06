@@ -94,3 +94,10 @@ export const getChildColumns = (table: Table, parentColId: string): Column[] => 
 export const isVoParentColumn = (table: Table, colId: string): boolean => {
   return table.columns.some(c => c.parentColumnId === colId);
 };
+
+/**
+ * 属性区分が従属（論理従属または物理従属）であるか判定する
+ */
+export const isDependentAttribute = (attributeType?: string): boolean => {
+  return attributeType === 'logical_dependent' || attributeType === 'physical_dependent';
+};

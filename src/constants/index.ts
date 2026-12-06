@@ -13,7 +13,8 @@ const DATA_TYPES: string[] = [
  */
 const ATTRIBUTE_TYPES = [
   { value: 'independent', label: '独立', color: 'bg-gray-50' },
-  { value: 'dependent', label: '従属', color: 'bg-orange-50' }
+  { value: 'logical_dependent', label: '論理従属', color: 'bg-orange-50' },
+  { value: 'physical_dependent', label: '物理従属', color: 'bg-teal-50' }
 ] as const;
 
 /**

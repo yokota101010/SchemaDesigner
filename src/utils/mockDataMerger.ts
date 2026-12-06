@@ -1,4 +1,5 @@
 import { Column } from '../domain/models';
+import { isDependentAttribute } from './schemaUtils';
 
 /**
  * 初期行（existingRows）とAI生成行（generatedRows）をPKに基づいてマージする
@@ -90,7 +91,7 @@ export const ensureReferentialIntegrity = (
         parentTable.columns.forEach(col => {
           if (childFkValues[col.id] !== undefined) {
             newParentRow[col.id] = childFkValues[col.id];
-          } else if (col.attributeType === 'dependent') {
+          } else if (isDependentAttribute(col.attributeType)) {
             newParentRow[col.id] = null;
           } else {
             // 他の非導出カラムの初期値推測

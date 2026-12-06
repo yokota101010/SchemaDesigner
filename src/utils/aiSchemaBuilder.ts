@@ -1,4 +1,5 @@
 import { Table, Relationship } from '../domain/models';
+import { isDependentAttribute } from './schemaUtils';
 
 /**
  * 関連線（relationships）から指定された外部キーカラムの親テーブルおよび親カラム情報を逆引き解決する
@@ -25,7 +26,7 @@ export const buildSingleTableResponseSchema = (table: Table, parentData: Record<
         const isVoParent = table.columns.some(x => x.parentColumnId === col.id);
         if (isVoParent) return;
 
-        if (!includeDependent && col.attributeType === 'dependent' && !col.isFirstPhaseCalculable) return;
+        if (!includeDependent && isDependentAttribute(col.attributeType) && !col.isFirstPhaseCalculable) return;
 
         let desc = `Value for column '${col.name}' (${col.type})`;
         if (col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
@@ -60,8 +61,8 @@ export const buildSingleTableResponseSchema = (table: Table, parentData: Record<
             const isVoParent = table.columns.some(x => x.parentColumnId === col.id);
             if (isVoParent) return false;
 
-            if (!includeDependent && col.attributeType === 'dependent' && !col.isFirstPhaseCalculable) return false;
-            return col.isPk || col.isFk || col.attributeType === 'dependent';
+            if (!includeDependent && isDependentAttribute(col.attributeType) && !col.isFirstPhaseCalculable) return false;
+            return col.isPk || col.isFk || isDependentAttribute(col.attributeType);
         })
         .map(col => col.id);
 
@@ -185,7 +186,7 @@ export const buildAllTablesResponseSchema = (tables: Table[], relationships: Rel
             const isVoParent = table.columns.some(x => x.parentColumnId === col.id);
             if (isVoParent) return;
 
-            if (col.attributeType === 'dependent') return;
+            if (isDependentAttribute(col.attributeType)) return;
 
             let desc = `Value for column '${col.name}' (${col.type})`;
             if (col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
@@ -208,7 +209,7 @@ export const buildAllTablesResponseSchema = (tables: Table[], relationships: Rel
                 const isVoParent = table.columns.some(x => x.parentColumnId === col.id);
                 if (isVoParent) return false;
 
-                if (col.attributeType === 'dependent') return false;
+                if (isDependentAttribute(col.attributeType)) return false;
                 return col.isPk || col.isFk;
             })
             .map(col => col.id);
@@ -245,7 +246,7 @@ export const buildAllTablesDerivationSchema = (tables: Table[], relationships: R
             if (isVoParent) return;
 
             let desc = `Value for column '${col.name}' (${col.type})`;
-            if (col.attributeType === 'dependent') {
+            if (isDependentAttribute(col.attributeType)) {
                 desc += ` [Derived using formula: ${col.derivation || ''}]`;
             }
             if (col.isFk) {
@@ -310,7 +311,7 @@ export const buildStepDerivationSchema = (
             if (isVoParent) return;
 
             let desc = `Value for column '${col.name}' (${col.type})`;
-            if (col.attributeType === 'dependent') {
+            if (isDependentAttribute(col.attributeType)) {
                 desc += ` [Derived using formula: ${col.derivation || ''}]`;
                 if (targetColIds.includes(col.id)) {
                     desc += ` [TARGET DERIVED COLUMN TO CALCULATE IN THIS STEP]`;

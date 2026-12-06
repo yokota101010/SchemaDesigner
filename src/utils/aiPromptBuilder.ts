@@ -12,7 +12,7 @@ import {
     AI_PROMPT_DERIVATION_RULES,
     AI_PROMPT_DERIVATION_VERIFICATION_RULES
 } from './aiPromptTemplates';
-import { resolveColumnType, isMasterTable } from './schemaUtils';
+import { resolveColumnType, isMasterTable, isDependentAttribute } from './schemaUtils';
 
 /**
  * 関連線（relationships）から指定された外部キーカラムの親テーブルおよび親カラム情報を逆引き解決する
@@ -55,7 +55,7 @@ const getSortDescriptions = (table: Table): string => {
  * テーブルが順序に基づく引き継ぎ・累積を行う導出カラムを持っているか判定する
  */
 const hasCarryOverFormula = (table: Table): boolean => {
-    return table.columns?.some(c => c.attributeType === 'dependent') || false;
+    return table.columns?.some(c => isDependentAttribute(c.attributeType)) || false;
 };
 
 const formatColumnDomainAndConstraint = (col: Column): string => {
@@ -130,7 +130,7 @@ export const buildSingleTablePrompt = (
         const isVoParent = table.columns.some(x => x.parentColumnId === c.id);
         if (isVoParent) return;
 
-        if (!includeDependent && c.attributeType === 'dependent' && !c.isFirstPhaseCalculable) return;
+        if (!includeDependent && isDependentAttribute(c.attributeType) && !c.isFirstPhaseCalculable) return;
 
         const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(c.id));
         const typeDesc = getColumnTypeDescription(c, tables);
@@ -175,8 +175,8 @@ export const buildSingleTablePrompt = (
     }
 
     const dependentCols = table.columns.filter(c => {
-        if (includeDependent) return c.attributeType === 'dependent';
-        return c.attributeType === 'dependent' && c.isFirstPhaseCalculable;
+        if (includeDependent) return isDependentAttribute(c.attributeType);
+        return isDependentAttribute(c.attributeType) && c.isFirstPhaseCalculable;
     });
     if (dependentCols.length > 0) {
         prompt += AI_PROMPT_DERIVED_COLUMNS_HEADER;
@@ -219,7 +219,7 @@ export const buildSingleTableDerivationPrompt = (table: Table, allGeneratedData:
 
         const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(c.id));
         prompt += `- Column ID: '${c.id}', Physics Name: '${c.name}', Type: '${c.type}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}`;
-        if (c.attributeType === 'dependent') {
+        if (isDependentAttribute(c.attributeType)) {
             prompt += `, (DERIVED) Formula: [${c.derivation || ''}]`;
         }
         prompt += formatColumnDomainAndConstraint(c);
@@ -321,7 +321,7 @@ export const buildAllTablesPrompt = (
             const isVoParent = table.columns.some(x => x.parentColumnId === c.id);
             if (isVoParent) return;
 
-            if (c.attributeType === 'dependent') return;
+            if (isDependentAttribute(c.attributeType)) return;
 
             const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(c.id));
             const typeDesc = getColumnTypeDescription(c, tables);
@@ -420,7 +420,7 @@ export const buildAllTablesDerivationPrompt = (
 
             const isColUnique = table.uniqueKeys?.some(uq => uq.columnIds?.includes(c.id));
             prompt += `    - Column ID: '${c.id}', Physics Name: '${c.name}', Type: '${c.type}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}`;
-            if (c.attributeType === 'dependent') {
+            if (isDependentAttribute(c.attributeType)) {
                 prompt += `, (DERIVED) Formula: [${c.derivation || ''}]`;
             }
             prompt += formatColumnDomainAndConstraint(c);
@@ -495,7 +495,7 @@ export const buildStepDerivationPrompt = (
 
             const isTarget = (targetColsMap[table.id] || []).includes(c.id);
             prompt += `    - Column ID: '${c.id}', Physics Name: '${c.name}', Type: '${c.type}'`;
-            if (c.attributeType === 'dependent') {
+            if (isDependentAttribute(c.attributeType)) {
                 prompt += `, (DERIVED) Formula: [${c.derivation || ''}]${isTarget ? ' <-- TARGET FOR THIS STEP' : ''}`;
             }
             prompt += formatColumnDomainAndConstraint(c);
