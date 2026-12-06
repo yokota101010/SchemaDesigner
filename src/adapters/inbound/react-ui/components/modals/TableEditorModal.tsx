@@ -139,7 +139,7 @@ export const TableEditorModal: React.FC<TableEditorModalProps> = ({
                             <textarea
                                 value={editingTable.description || ''}
                                 onChange={(e) => updateTableDescription(editingTable.id, e.target.value)}
-                                placeholder="例：月末資産残高は、各口座の月末残高の合計値と一致しなければならない。同一ユーザーの予約期間は重複してはならない。"
+                                placeholder="例：月末資産残高は各口座の月末残高の合計値と一致しなければならない。同一ユーザーの予約期間は重複してはならない。／【更新トリガー】注文集約の確定イベント時に自集約の累計購入額を更新する。"
                                 rows={2}
                                 className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow text-sm resize-y"
                             />
