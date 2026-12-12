@@ -29,7 +29,7 @@ export const buildSingleTableResponseSchema = (table: Table, parentData: Record<
         if (!includeDependent && isDependentAttribute(col.attributeType) && !col.isFirstPhaseCalculable) return;
 
         let desc = `Value for column '${col.name}' (${col.type})`;
-        if (col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
+        if (!isDependentAttribute(col.attributeType) && col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
         if (col.constraint) desc += ` [Correlation Constraint: ${col.constraint}]`;
         if (col.isPk) desc += ' [Primary Key - MUST BE UNIQUE]';
         
@@ -189,7 +189,7 @@ export const buildAllTablesResponseSchema = (tables: Table[], relationships: Rel
             if (isDependentAttribute(col.attributeType)) return;
 
             let desc = `Value for column '${col.name}' (${col.type})`;
-            if (col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
+            if (!isDependentAttribute(col.attributeType) && col.valueDomain) desc += ` [Value Domain: ${col.valueDomain}]`;
             if (col.constraint) desc += ` [Correlation Constraint: ${col.constraint}]`;
             if (col.isPk) desc += ' [Primary Key - MUST BE UNIQUE]';
             if (col.isFk) {

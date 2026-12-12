@@ -60,7 +60,7 @@ const hasCarryOverFormula = (table: Table): boolean => {
 
 const formatColumnDomainAndConstraint = (col: Column): string => {
   let text = '';
-  if (col.valueDomain) {
+  if (!isDependentAttribute(col.attributeType) && col.valueDomain) {
     text += `, Value Domain: "${col.valueDomain}"`;
   }
   if (col.constraint) {

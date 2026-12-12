@@ -101,3 +101,18 @@ export const isVoParentColumn = (table: Table, colId: string): boolean => {
 export const isDependentAttribute = (attributeType?: string): boolean => {
   return attributeType === 'logical_dependent' || attributeType === 'physical_dependent';
 };
+
+/**
+ * 属性区分に応じて不要な設定値（独立の導出式／従属の定義域）をクリアする
+ */
+export const sanitizeTableColumns = (table: Table): Table => {
+  return {
+    ...table,
+    columns: table.columns.map(col => {
+      if (isDependentAttribute(col.attributeType)) {
+        return col.valueDomain ? { ...col, valueDomain: '' } : col;
+      }
+      return col.derivation ? { ...col, derivation: '' } : col;
+    })
+  };
+};

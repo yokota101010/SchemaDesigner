@@ -133,7 +133,7 @@ export function generateMarkdown(projectData: ProjectData): string {
     // カラム定義の表
     md += `#### スキーマ定義\n\n`;
     if (hasDependentColumn) {
-      md += `| カラム名 (物理) | データ型 | PK | FK | UQ | 属性区分 | 定義域 | 相関制約 | 導出式 |\n`;
+      md += `| カラム名 (物理) | データ型 | PK | FK | UQ | 属性区分 | 定義域 | 導出式 | 相関制約 |\n`;
       md += `| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :--- |\n`;
     } else {
       md += `| カラム名 (物理) | データ型 | PK | FK | UQ | 属性区分 | 定義域 | 相関制約 |\n`;
@@ -197,7 +197,7 @@ export function generateMarkdown(projectData: ProjectData): string {
         }
       }
 
-      const valueDomainCell = formatMdCell(col.valueDomain);
+      const valueDomainCell = !isDependentAttribute(col.attributeType) ? formatMdCell(col.valueDomain) : '';
       const constraintCell = formatMdCell(col.constraint);
       const derivationCell = isDependentAttribute(col.attributeType) && col.derivation
         ? `\`${formatMdCell(col.derivation)}\``
@@ -218,7 +218,7 @@ export function generateMarkdown(projectData: ProjectData): string {
       }
 
       if (hasDependentColumn) {
-        md += `| ${colNameCell} | \`${displayType}\` | ${pk} | ${fk} | ${uq} | ${attrType} | ${valueDomainCell} | ${constraintCell} | ${derivationCell} |\n`;
+        md += `| ${colNameCell} | \`${displayType}\` | ${pk} | ${fk} | ${uq} | ${attrType} | ${valueDomainCell} | ${derivationCell} | ${constraintCell} |\n`;
       } else {
         md += `| ${colNameCell} | \`${displayType}\` | ${pk} | ${fk} | ${uq} | ${attrType} | ${valueDomainCell} | ${constraintCell} |\n`;
       }

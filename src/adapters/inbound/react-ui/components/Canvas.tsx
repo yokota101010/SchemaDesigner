@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Loader2, LinkIcon } from './Icons';
 import { RelationshipLines } from './RelationshipLines';
 import { TableNode } from './TableNode';
@@ -22,14 +22,66 @@ interface CanvasProps {
     deleteRow: (tableId: string, rowId: string) => void;
     activeTab: 'main' | 'sub';
     setActiveTab: (tab: 'main' | 'sub') => void;
+    onPan: (dx: number, dy: number) => void;
 }
 
 export const Canvas: React.FC<CanvasProps> = ({
     canvasRef, handleDragStart, isPanning, viewOffset, isLoading,
     relationships, tables, connectionMode, setConnectionMode,
     addRow, setEditingTableId, initiateDeleteTable, toggleTableMinimize,
-    updateRowValue, deleteRow, activeTab, setActiveTab
+    updateRowValue, deleteRow, activeTab, setActiveTab, onPan
 }) => {
+    const onPanRef = useRef(onPan);
+    onPanRef.current = onPan;
+
+    useEffect(() => {
+        const el = canvasRef.current;
+        if (!el) return;
+
+        let pendingDx = 0;
+        let pendingDy = 0;
+        let rafId: number | null = null;
+
+        const flush = () => {
+            rafId = null;
+            if (pendingDx !== 0 || pendingDy !== 0) {
+                onPanRef.current(-pendingDx, -pendingDy);
+                pendingDx = 0;
+                pendingDy = 0;
+            }
+        };
+
+        const handleWheel = (e: WheelEvent) => {
+            if (isLoading || e.ctrlKey || e.metaKey) return;
+
+            e.preventDefault();
+
+            const multiplier = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? el.clientHeight : 1;
+            let dx = e.deltaX * multiplier;
+            let dy = e.deltaY * multiplier;
+
+            // Shift + 縦ホイール操作を横スクロールに変換
+            if (e.shiftKey && dx === 0 && dy !== 0) {
+                dx = dy;
+                dy = 0;
+            }
+
+            pendingDx += dx;
+            pendingDy += dy;
+
+            if (rafId === null) {
+                rafId = requestAnimationFrame(flush);
+            }
+        };
+
+        el.addEventListener('wheel', handleWheel, { passive: false });
+        return () => {
+            el.removeEventListener('wheel', handleWheel);
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+            }
+        };
+    }, [canvasRef, isLoading]);
     // 表示中テーブルとリレーションシップのフィルタリング
     const visibleTables = tables.filter(t => activeTab === 'sub' ? t.viewPane === 'sub' : t.viewPane !== 'sub');
     const visibleTableIds = new Set(visibleTables.map(t => t.id));

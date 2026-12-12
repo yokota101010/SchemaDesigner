@@ -11,7 +11,6 @@ interface ColumnRowProps {
     tableRels: Relationship[];
     tableUqs: any[];
     valueObjects: ValueObjectPreset[];
-    hasDependentColumn: boolean;
     moveColumn: (tableId: string, colId: string, direction: 'up' | 'down') => void;
     updateColumn: (tableId: string, colId: string, field: keyof Column, value: any) => void;
     deleteColumn: (tableId: string, colId: string) => void;
@@ -31,7 +30,6 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
     tableRels,
     tableUqs,
     valueObjects,
-    hasDependentColumn,
     moveColumn,
     updateColumn,
     deleteColumn,
@@ -46,6 +44,57 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
     const isMandatory = col.isPk || isColUnique || col.isFk;
     const isVisible = col.isVisible !== false;
     const isVoParent = isVoParentColumn(editingTable, col.id);
+
+    const renderInputCell = (
+        field: 'valueDomain' | 'constraint' | 'derivation',
+        title: string,
+        placeholder: string,
+        value: string,
+        options: { disabled?: boolean; isDerivedStyle?: boolean; showDash?: boolean } = {}
+    ) => (
+        <td className="px-3 py-1.5">
+            {options.showDash ? (
+                <span className="text-gray-300 text-xs">-</span>
+            ) : (
+                <div className="relative flex items-center group/input">
+                    <input
+                        type="text"
+                        value={value}
+                        disabled={options.disabled}
+                        onChange={(e) => updateColumn(editingTable.id, col.id, field, e.target.value)}
+                        className={`w-full border rounded pl-2 pr-7 py-1 focus:ring-1 outline-none text-xs ${
+                            options.disabled
+                                ? 'bg-gray-100/50 text-gray-400 cursor-not-allowed border-gray-100'
+                                : options.isDerivedStyle
+                                    ? 'bg-orange-50/30 border-orange-200 focus:ring-orange-500'
+                                    : 'bg-white border-gray-200 focus:ring-blue-500'
+                        }`}
+                        placeholder={options.disabled ? '' : placeholder}
+                    />
+                    {!options.disabled && (
+                        <button
+                            type="button"
+                            onClick={() => setDetailEditConfig({
+                                columnId: col.id,
+                                columnName: col.name,
+                                field,
+                                title,
+                                value
+                            })}
+                            className={`absolute right-1.5 text-gray-400 opacity-0 group-hover/input:opacity-100 focus:opacity-100 transition-opacity p-0.5 cursor-pointer ${
+                                options.isDerivedStyle ? 'hover:text-orange-600' : 'hover:text-blue-500'
+                            }`}
+                            title="詳細編集を開く"
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </button>
+                    )}
+                </div>
+            )}
+        </td>
+    );
 
     return (
         <tr className={`hover:bg-gray-50 group ${col.isVoProperty ? 'bg-slate-50/50' : ''}`}>
@@ -159,77 +208,22 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
                 )}
             </td>
 
-            {/* 定義域・相関制約 */}
-            {([
-                { field: 'valueDomain' as const, title: '定義域', placeholder: '例: 0以上の整数、有効/無効', value: col.valueDomain || '' },
-                { field: 'constraint' as const, title: '相関制約', placeholder: "例: ステータス='配送済'時は必須", value: col.constraint || '' }
-            ]).map(({ field, title, placeholder, value }) => (
-                <td key={field} className="px-3 py-1.5">
-                    <div className="relative flex items-center group/input">
-                        <input
-                            type="text"
-                            value={value}
-                            disabled={col.isVoProperty}
-                            onChange={(e) => updateColumn(editingTable.id, col.id, field, e.target.value)}
-                            className={`w-full border border-gray-200 rounded pl-2 pr-7 py-1 focus:ring-1 focus:ring-blue-500 outline-none text-xs ${col.isVoProperty ? 'bg-gray-100/50 text-gray-400 cursor-not-allowed border-gray-100' : 'bg-white'}`}
-                            placeholder={col.isVoProperty ? '' : placeholder}
-                        />
-                        {!col.isVoProperty && (
-                            <button
-                                type="button"
-                                onClick={() => setDetailEditConfig({
-                                    columnId: col.id,
-                                    columnName: col.name,
-                                    field,
-                                    title,
-                                    value
-                                })}
-                                className="absolute right-1.5 text-gray-400 hover:text-blue-500 opacity-0 group-hover/input:opacity-100 focus:opacity-100 transition-opacity p-0.5 cursor-pointer"
-                                title="詳細編集を開く"
-                            >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                        )}
-                    </div>
-                </td>
-            ))}
+            {/* 定義域 */}
+            {renderInputCell('valueDomain', '定義域', '例: 0以上の整数、有効/無効', col.valueDomain || '', {
+                disabled: col.isVoProperty,
+                showDash: isDependentAttribute(col.attributeType)
+            })}
 
             {/* 詳細設定 (導出) */}
-            {hasDependentColumn && (
-                <td className="px-3 py-1.5">
-                    {isDependentAttribute(col.attributeType) && !isVoParent ? (
-                        <div className="relative flex items-center group/input">
-                            <input
-                                type="text"
-                                value={col.derivation || ''}
-                                onChange={(e) => updateColumn(editingTable.id, col.id, 'derivation', e.target.value)}
-                                className="w-full bg-white border border-orange-200 bg-orange-50/30 rounded pl-2 pr-7 py-1 focus:ring-1 focus:ring-orange-500 outline-none text-xs"
-                                placeholder="例: Table.Col via FK"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setDetailEditConfig({
-                                    columnId: col.id,
-                                    columnName: col.name,
-                                    field: 'derivation',
-                                    title: '詳細設定 (導出)',
-                                    value: col.derivation || ''
-                                })}
-                                className="absolute right-1.5 text-gray-400 hover:text-orange-600 opacity-0 group-hover/input:opacity-100 focus:opacity-100 transition-opacity p-0.5 cursor-pointer"
-                                title="詳細編集を開く"
-                            >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                        </div>
-                    ) : (
-                        <span className="text-gray-300 text-xs">-</span>
-                    )}
-                </td>
-            )}
+            {renderInputCell('derivation', '詳細設定 (導出)', '例: Table.Col via FK', col.derivation || '', {
+                isDerivedStyle: true,
+                showDash: !(isDependentAttribute(col.attributeType) && !isVoParent)
+            })}
+
+            {/* 相関制約 */}
+            {renderInputCell('constraint', '相関制約', "例: ステータス='配送済'時は必須", col.constraint || '', {
+                disabled: col.isVoProperty
+            })}
 
             {/* 動的FK列セルのレンダリング */}
             {tableRels.map(rel => {

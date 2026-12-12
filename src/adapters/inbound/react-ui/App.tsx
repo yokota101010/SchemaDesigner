@@ -17,6 +17,7 @@ import { ValueObjectSettingsModal } from './components/modals/ValueObjectSetting
 
 import { Table, Relationship } from '../../../domain/models';
 import { generateMarkdown } from '../../../utils/markdownGenerator';
+import { sanitizeTableColumns } from '../../../utils/schemaUtils';
 
 import { ProjectRepository } from '../../../ports/outbound/ProjectRepository';
 import { FileExporter } from '../../../ports/outbound/FileExporter';
@@ -59,6 +60,9 @@ function SchemaDesigner() {
 
   const viewOffset = activeTab === 'main' ? mainViewOffset : subViewOffset;
   const setViewOffset = activeTab === 'main' ? setMainViewOffset : setSubViewOffset;
+  const handleCanvasPan = useCallback((dx: number, dy: number) => {
+      setViewOffset(prev => ({ x: prev.x + dx, y: prev.y + dy }));
+  }, [setViewOffset]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [confirmation, setConfirmation] = useState<any>(null);
   
@@ -115,7 +119,8 @@ function SchemaDesigner() {
   };
 
   const handleCompleteEdit = () => {
-      syncRelationships(tables, relationships);
+      const cleanedTables = tables.map(t => t.id === editingTableId ? sanitizeTableColumns(t) : t);
+      syncRelationships(cleanedTables, relationships);
       setEditingTableId(null);
   };
 
@@ -360,7 +365,7 @@ function SchemaDesigner() {
   const handleExportMarkdown = async () => {
     const defaultName = 'domain-model.md';
 
-    const cleanedTables = tables.map(t => ({
+    const cleanedTables = tables.map(t => sanitizeTableColumns({
       ...t,
       rows: Array.isArray(t.rows) ? t.rows : []
     }));
@@ -520,6 +525,7 @@ function SchemaDesigner() {
         deleteRow={deleteRow}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        onPan={handleCanvasPan}
       />
 
 
