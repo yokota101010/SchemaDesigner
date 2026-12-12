@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layers, Plus, X, Trash2, GripHorizontal, Database } from '../Icons';
-import { Table, Aggregate, AggregateData } from '../../domain/models';
+import { Table, Aggregate, AggregateData } from '../../../../../domain/models';
 
 interface AggregateModalProps {
     showAggregateModal: boolean;

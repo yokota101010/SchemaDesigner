@@ -3,7 +3,7 @@ import { Settings, X, Plus, KeyRound, Trash2, LinkIcon } from '../Icons';
 import { OrderBySettings } from './table-editor/OrderBySettings';
 import { ColumnRow } from './table-editor/ColumnRow';
 import { DetailEditPopup, DetailEditConfig } from './table-editor/DetailEditPopup';
-import { Table, UniqueKey, Relationship, OrderBy, Column, ValueObjectPreset } from '../../../../domain/models';
+import { Table, UniqueKey, Relationship, OrderBy, Column, ValueObjectPreset } from '../../../../../domain/models';
 
 interface TableEditorModalProps {
     editingTable: Table | null;

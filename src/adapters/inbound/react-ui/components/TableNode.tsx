@@ -1,6 +1,6 @@
 import React from 'react';
 import { GripHorizontal, Plus, Settings, Trash2, ChevronDown, ChevronUp, Key, KeyRound, LinkIcon, FunctionSquare, X } from './Icons';
-import { Table } from '../../../domain/models';
+import { Table } from '../../../../domain/models';
 import { getVisibleColumns, getDisplayColumnName } from '../../../../utils/schemaUtils';
 
 interface TableNodeProps {

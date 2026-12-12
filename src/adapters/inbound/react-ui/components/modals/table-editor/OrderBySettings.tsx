@@ -1,5 +1,5 @@
 import React from 'react';
-import { Table, UniqueKey, OrderBy, OrderByKey } from '../../../../../domain/models';
+import { Table, UniqueKey, OrderBy, OrderByKey } from '../../../../../../domain/models';
 
 interface OrderBySettingsProps {
     editingTable: Table;

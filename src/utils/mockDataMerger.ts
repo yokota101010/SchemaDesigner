@@ -1,4 +1,4 @@
-import { Column } from '../domain/models';
+import { Column, Table, Relationship } from '../domain/models';
 import { isDependentAttribute } from './schemaUtils';
 
 /**

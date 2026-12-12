@@ -2,6 +2,7 @@ import React from 'react';
 import { Key, Eye, EyeOff, Trash2 } from '../../Icons';
 import { DATA_TYPES, ATTRIBUTE_TYPES } from '../../../../../../constants';
 import { isVoParentColumn, isDependentAttribute } from '../../../../../../utils/schemaUtils';
+import { Column, Relationship, Table, ValueObjectPreset } from '../../../../../../domain/models';
 
 interface ColumnRowProps {
     col: Column;

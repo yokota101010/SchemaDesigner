@@ -35,7 +35,15 @@ const INITIAL_AGGREGATE_DATA: AggregateData = {};
 
 const INITIAL_AGGREGATE_TABLE_ORDER: string[] = [];
 
-const STORAGE_KEY = 'schema-designer-projects-v1';
+const STORAGE_KEYS = {
+  PROJECT_AUTOSAVE: 'schema-designer-autosave-v1',
+  GEMINI_API_KEY: 'schema-designer-gemini-apikey',
+  GEMINI_MODEL: 'schema-designer-gemini-model',
+  AI_INITIAL_INSTRUCTIONS: 'schema-designer-ai-initial-instructions',
+  AI_OTHER_INSTRUCTIONS: 'schema-designer-ai-other-instructions'
+} as const;
+
+const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 
 
 
@@ -77,6 +85,7 @@ export {
   INITIAL_AGGREGATES,
   INITIAL_AGGREGATE_DATA,
   INITIAL_AGGREGATE_TABLE_ORDER,
-  STORAGE_KEY,
+  STORAGE_KEYS,
+  DEFAULT_GEMINI_MODEL,
   INITIAL_VALUE_OBJECTS
 };

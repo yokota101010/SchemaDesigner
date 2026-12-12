@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Settings, X, Key, Trash2, Eye, EyeOff, Icon, RefreshCw } from '../Icons';
 import { GeminiAiClient } from '../../../../outbound/GeminiAiClient';
+import { STORAGE_KEYS, DEFAULT_GEMINI_MODEL } from '../../../../../constants';
 
 interface AiSettingsModalProps {
     showModal: boolean;
@@ -16,7 +17,7 @@ const DEFAULT_PRESET_MODELS = [
 
 export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ showModal, setShowModal }) => {
     const [apiKey, setApiKey] = useState<string>('');
-    const [selectedModel, setSelectedModel] = useState<string>('gemini-3.6-flash');
+    const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_GEMINI_MODEL);
     const [customModel, setCustomModel] = useState<string>('');
     const [isCustom, setIsCustom] = useState<boolean>(false);
     const [showKey, setShowKey] = useState<boolean>(false);
@@ -58,8 +59,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ showModal, set
 
     useEffect(() => {
         if (showModal) {
-            const savedKey = localStorage.getItem('schema-designer-gemini-apikey') || '';
-            const savedModel = localStorage.getItem('schema-designer-gemini-model') || 'gemini-3.6-flash';
+            const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '';
+            const savedModel = localStorage.getItem(STORAGE_KEYS.GEMINI_MODEL) || DEFAULT_GEMINI_MODEL;
             setApiKey(savedKey);
 
             setIsSaved(!!savedKey);
@@ -106,8 +107,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ showModal, set
             return;
         }
 
-        localStorage.setItem('schema-designer-gemini-apikey', apiKey.trim());
-        localStorage.setItem('schema-designer-gemini-model', finalModel);
+        localStorage.setItem(STORAGE_KEYS.GEMINI_API_KEY, apiKey.trim());
+        localStorage.setItem(STORAGE_KEYS.GEMINI_MODEL, finalModel);
         setIsSaved(true);
         setShowModal(false);
         alert("設定を保存しました。");
@@ -115,10 +116,10 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ showModal, set
 
     const handleDelete = () => {
         if (confirm("保存されている設定（APIキーとモデル）を削除しますか？")) {
-            localStorage.removeItem('schema-designer-gemini-apikey');
-            localStorage.removeItem('schema-designer-gemini-model');
+            localStorage.removeItem(STORAGE_KEYS.GEMINI_API_KEY);
+            localStorage.removeItem(STORAGE_KEYS.GEMINI_MODEL);
             setApiKey('');
-            setSelectedModel('gemini-3.6-flash');
+            setSelectedModel(DEFAULT_GEMINI_MODEL);
             setCustomModel('');
             setIsCustom(false);
             setIsSaved(false);

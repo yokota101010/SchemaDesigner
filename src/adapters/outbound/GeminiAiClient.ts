@@ -1,15 +1,27 @@
 import { AiClient } from '../../ports/outbound/AiClient';
-import { Table, Relationship, ValueObjectPreset, Column } from '../../domain/models';
-import { buildSingleTableResponseSchema, buildSingleTableDerivationSchema, buildInitialValueParsingSchema, buildAllTablesResponseSchema, buildAllTablesDerivationSchema, buildStepDerivationSchema } from '../../utils/aiSchemaBuilder';
-import { buildSingleTablePrompt, buildSingleTableDerivationPrompt, buildInitialValueParsingPrompt, buildAllTablesPrompt, buildAllTablesDerivationPrompt, buildStepDerivationPrompt } from '../../utils/aiPromptBuilder';
+import { Table, Relationship, ValueObjectPreset } from '../../domain/models';
+import { STORAGE_KEYS, DEFAULT_GEMINI_MODEL } from '../../constants';
+import {
+  JsonSchema,
+  buildInitialValueParsingSchema,
+  buildAllTablesResponseSchema,
+  buildStepDerivationSchema
+} from '../../utils/aiSchemaBuilder';
+import {
+  buildInitialValueParsingPrompt,
+  buildAllTablesPrompt,
+  buildStepDerivationPrompt
+} from '../../utils/aiPromptBuilder';
 import { mergeMockRows, ensureReferentialIntegrity } from '../../utils/mockDataMerger';
 import { isDependentAttribute } from '../../utils/schemaUtils';
 
-const getModel = () => {
+type TableRowData = Record<string, any>;
+
+const getModel = (): string => {
   if (typeof localStorage !== 'undefined') {
-    return localStorage.getItem('schema-designer-gemini-model') || 'gemini-3.6-flash';
+    return localStorage.getItem(STORAGE_KEYS.GEMINI_MODEL) || DEFAULT_GEMINI_MODEL;
   }
-  return 'gemini-3.6-flash';
+  return DEFAULT_GEMINI_MODEL;
 };
 
 export class GeminiAiClient implements AiClient {
@@ -21,15 +33,15 @@ export class GeminiAiClient implements AiClient {
     initialInstructions = '',
     otherInstructions = '',
     valueObjects: ValueObjectPreset[] = []
-  ): Promise<Record<string, any[]>> {
+  ): Promise<Record<string, TableRowData[]>> {
     if (!apiKey) {
       throw new Error("APIキーが設定されていません。");
     }
 
-    const allGeneratedData: Record<string, any[]> = {};
+    const allGeneratedData: Record<string, TableRowData[]> = {};
 
     // 1. 初期値の事前解析フェーズ
-    let initialParsedData: Record<string, any[]> = {};
+    let initialParsedData: Record<string, TableRowData[]> = {};
     if (initialInstructions && initialInstructions.trim() !== '') {
       console.log(`[RDB Mock Data Generator] 初期値の事前解析を開始します...`);
       try {
@@ -73,7 +85,7 @@ export class GeminiAiClient implements AiClient {
 
         const finalRows = mergeMockRows(existingRows, generatedRows, pkCols);
 
-        // 導出カラムの初期値（null）を設定する
+        // 従属カラムの初期値（null）を設定する
         const dependentCols = table.columns.filter(c => isDependentAttribute(c.attributeType) && !table.columns.some(x => x.parentColumnId === c.id));
         allGeneratedData[table.id] = finalRows.map(row => {
           const updatedRow = { ...row };
@@ -103,7 +115,7 @@ export class GeminiAiClient implements AiClient {
 
     console.log("[RDB Mock Data Generator] 第2段階: 依存関係に基づく段階的導出項目の計算を開始します...");
     try {
-      await this.calculateAllTablesDerivationsTopological(tables, relationships, allGeneratedData, apiKey, otherInstructions);
+      await this.calculateAllTablesDerivationsTopological(tables, allGeneratedData, apiKey, otherInstructions);
       console.log(`[RDB Mock Data Generator] 段階的導出項目の計算が完了しました。`);
     } catch (err) {
       console.error(`[RDB Mock Data Generator] 段階的導出計算中にエラーが発生しました:`, err);
@@ -114,12 +126,52 @@ export class GeminiAiClient implements AiClient {
   }
 
   /**
+   * Gemini API に対して構造化 JSON 出力リクエストを送信する共通ヘルパー
+   */
+  private async callGeminiJsonApi<T>(
+    prompt: string,
+    responseSchema: JsonSchema,
+    apiKey: string,
+    temperature: number,
+    errorContext: string
+  ): Promise<T> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent?key=${apiKey}`;
+
+    const response = await this.fetchWithRetry(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema,
+          temperature
+        }
+      })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error(`Gemini API Error (${errorContext}):`, errText);
+      throw new Error(`${errorContext}に失敗しました (${response.status})`);
+    }
+
+    const json = await response.json();
+    try {
+      const textResponse = json.candidates[0].content.parts[0].text;
+      return JSON.parse(textResponse) as T;
+    } catch (e) {
+      console.error(`JSON parsing error (${errorContext}):`, e);
+      throw new Error(`${errorContext}レスポンスのJSON解析に失敗しました。`);
+    }
+  }
+
+  /**
    * 依存関係に基づく段階的（トポロジカル）導出計算
    */
   private async calculateAllTablesDerivationsTopological(
     tables: Table[],
-    relationships: Relationship[],
-    allGeneratedData: Record<string, any[]>,
+    allGeneratedData: Record<string, TableRowData[]>,
     apiKey: string,
     otherInstructions = ''
   ): Promise<void> {
@@ -127,7 +179,7 @@ export class GeminiAiClient implements AiClient {
     let step = 1;
 
     while (step <= maxSteps) {
-      // 1. 現時点で null の導出カラムのうち、依存先が確定している計算可能カラムを抽出
+      // 1. 現時点で null の従属カラムのうち、依存先が確定している計算可能カラムを抽出
       const targetColsMap: Record<string, string[]> = {};
       let totalTargetCols = 0;
       let totalRemainingNullCols = 0;
@@ -137,7 +189,6 @@ export class GeminiAiClient implements AiClient {
         const uncomputedCols = table.columns.filter(c => {
           if (!isDependentAttribute(c.attributeType)) return false;
           if (table.columns.some(x => x.parentColumnId === c.id)) return false;
-          // 行の中に null または undefined の項目が存在するか
           return rows.some(r => r[c.id] === null || r[c.id] === undefined);
         });
 
@@ -145,11 +196,7 @@ export class GeminiAiClient implements AiClient {
 
         const resolvableColIds: string[] = [];
         uncomputedCols.forEach(col => {
-          // カラムの依存関係判定：
-          // 導出式に参照されている別の導出項目が、現時点で全行非nullになっているか、または他テーブルの参照値が準備できているか
           const formula = col.derivation || '';
-          
-          // 他の未計算導出カラムで、かつこの公式内で言及されている可能性があるかをチェック
           const reliesOnUncomputedInSameTable = uncomputedCols.some(otherCol => {
             if (otherCol.id === col.id) return false;
             return formula.includes(otherCol.name) || formula.includes(otherCol.id);
@@ -174,10 +221,11 @@ export class GeminiAiClient implements AiClient {
       // 解消可能な項目が1つもないが、未計算項目が残っている場合
       if (totalTargetCols === 0) {
         console.log(`[RDB Mock Data Generator] 残りの導出項目の依存関係を1括評価でフォールバック計算します (${totalRemainingNullCols}項目)...`);
-        // 残りの null カラムを全件 target とする
         tables.forEach(table => {
           const rows = allGeneratedData[table.id] || [];
-          const remaining = table.columns.filter(c => isDependentAttribute(c.attributeType) && rows.some(r => r[c.id] === null || r[c.id] === undefined)).map(c => c.id);
+          const remaining = table.columns
+            .filter(c => isDependentAttribute(c.attributeType) && rows.some(r => r[c.id] === null || r[c.id] === undefined))
+            .map(c => c.id);
           if (remaining.length > 0) {
             targetColsMap[table.id] = remaining;
             totalTargetCols += remaining.length;
@@ -188,76 +236,53 @@ export class GeminiAiClient implements AiClient {
       console.log(`[RDB Mock Data Generator] === Derivation Step ${step} === (対象カラム数: ${totalTargetCols}, 残り未計算: ${totalRemainingNullCols})`);
 
       const prompt = buildStepDerivationPrompt(tables, allGeneratedData, targetColsMap, step, otherInstructions);
-      const responseSchema = buildStepDerivationSchema(tables, targetColsMap, relationships);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent?key=${apiKey}`;
+      const responseSchema = buildStepDerivationSchema(tables, targetColsMap);
+      const calculatedData = await this.callGeminiJsonApi<Record<string, { rows?: TableRowData[] }>>(
+        prompt,
+        responseSchema,
+        apiKey,
+        0.1,
+        `段階的導出計算 (Step ${step})`
+      );
 
-      const response = await this.fetchWithRetry(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: responseSchema,
-            temperature: 0.1
+      // 受信した計算結果で allGeneratedData の該当カラムを更新する
+      tables.forEach(table => {
+        const targetColIds = targetColsMap[table.id] || [];
+        if (targetColIds.length === 0) return;
+
+        const tableData = calculatedData[table.id] || {};
+        const calculatedRows = Array.isArray(tableData.rows) ? tableData.rows : [];
+        const currentTableData = allGeneratedData[table.id] || [];
+        const pkCols = table.columns.filter(col => col.isPk && !isDependentAttribute(col.attributeType));
+
+        allGeneratedData[table.id] = currentTableData.map((row, idx) => {
+          let match: TableRowData | undefined;
+          if (pkCols.length === 0) {
+            match = calculatedRows[idx];
+          } else {
+            match = calculatedRows.find((r: TableRowData) => {
+              return pkCols.every(pkCol => {
+                return r[pkCol.id] !== undefined && row[pkCol.id] !== undefined && String(r[pkCol.id]) === String(row[pkCol.id]);
+              });
+            });
           }
-        })
-      });
 
-      if (!response.ok) {
-        const errText = await response.text();
-        console.error(`Gemini API Error for derivation Step ${step}:`, errText);
-        throw new Error(`段階的導出計算 (Step ${step}) に失敗しました (${response.status})`);
-      }
+          if (!match && calculatedRows[idx]) {
+            match = calculatedRows[idx];
+          }
 
-      const json = await response.json();
-      try {
-        const textResponse = json.candidates[0].content.parts[0].text;
-        const calculatedData = JSON.parse(textResponse);
-
-        // 受信した計算結果で allGeneratedData の該当カラムを更新する
-        tables.forEach(table => {
-          const targetColIds = targetColsMap[table.id] || [];
-          if (targetColIds.length === 0) return;
-
-          const tableData = calculatedData[table.id] || {};
-          const calculatedRows = Array.isArray(tableData.rows) ? tableData.rows : [];
-          const currentTableData = allGeneratedData[table.id] || [];
-          const pkCols = table.columns.filter(col => col.isPk && !isDependentAttribute(col.attributeType));
-
-          allGeneratedData[table.id] = currentTableData.map((row, idx) => {
-            let match = null;
-            if (pkCols.length === 0) {
-              match = calculatedRows[idx];
-            } else {
-              match = calculatedRows.find((r: any) => {
-                return pkCols.every(pkCol => {
-                  return r[pkCol.id] !== undefined && row[pkCol.id] !== undefined && String(r[pkCol.id]) === String(row[pkCol.id]);
-                });
-              });
-            }
-
-            if (!match && calculatedRows[idx]) {
-              match = calculatedRows[idx];
-            }
-
-            if (match) {
-              const updatedRow = { ...row };
-              targetColIds.forEach(colId => {
-                if (match[colId] !== undefined && match[colId] !== null && match[colId] !== "") {
-                  updatedRow[colId] = match[colId];
-                }
-              });
-              return updatedRow;
-            }
-            return row;
-          });
+          if (match) {
+            const updatedRow = { ...row };
+            targetColIds.forEach(colId => {
+              if (match[colId] !== undefined && match[colId] !== null && match[colId] !== "") {
+                updatedRow[colId] = match[colId];
+              }
+            });
+            return updatedRow;
+          }
+          return row;
         });
-
-      } catch (e) {
-        console.error(`JSON parsing error for derivation Step ${step}:`, e);
-        throw new Error(`段階的導出計算 (Step ${step}) レスポンスのJSON解析に失敗しました。`);
-      }
+      });
 
       step++;
       if (step <= maxSteps && totalRemainingNullCols > totalTargetCols) {
@@ -266,124 +291,44 @@ export class GeminiAiClient implements AiClient {
     }
   }
 
-  private async parseAndApplyInitialValues(tables: Table[], initialInstructions: string, apiKey: string): Promise<any> {
+  private async parseAndApplyInitialValues(
+    tables: Table[],
+    initialInstructions: string,
+    apiKey: string
+  ): Promise<Record<string, TableRowData[]>> {
     const prompt = buildInitialValueParsingPrompt(tables, initialInstructions);
     const responseSchema = buildInitialValueParsingSchema(tables);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent?key=${apiKey}`;
-
-    const response = await this.fetchWithRetry(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: responseSchema,
-          temperature: 0.1
-        }
-      })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error(`Gemini API Error for Initial Value Parsing:`, errText);
-      throw new Error(`初期値の事前解析に失敗しました (${response.status})`);
-    }
-
-    const json = await response.json();
-    try {
-      const textResponse = json.candidates[0].content.parts[0].text;
-      const parsed = JSON.parse(textResponse);
-      return parsed.tables || {};
-    } catch (e) {
-      console.error("JSON parsing error for Initial Value Parsing:", e);
-      throw new Error("初期値解析レスポンスのJSONパースに失敗しました。");
-    }
+    const parsed = await this.callGeminiJsonApi<{ tables?: Record<string, TableRowData[]> }>(
+      prompt,
+      responseSchema,
+      apiKey,
+      0.1,
+      '初期値の事前解析'
+    );
+    return parsed.tables || {};
   }
 
   private async generateAllTablesData(
     tables: Table[],
     relationships: Relationship[],
-    parentData: Record<string, any[]>,
+    parentData: Record<string, TableRowData[]>,
     apiKey: string,
     rowCount: number,
     otherInstructions = '',
     valueObjects: ValueObjectPreset[] = []
-  ): Promise<any> {
+  ): Promise<Record<string, TableRowData[]>> {
     const prompt = buildAllTablesPrompt(tables, relationships, parentData, rowCount, otherInstructions, valueObjects);
     const responseSchema = buildAllTablesResponseSchema(tables, relationships);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent?key=${apiKey}`;
-
-    const response = await this.fetchWithRetry(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: responseSchema,
-          temperature: 0.7
-        }
-      })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error(`Gemini API Error for all tables generation:`, errText);
-      throw new Error(`一括モックデータの生成に失敗しました (${response.status})`);
-    }
-
-    const json = await response.json();
-    try {
-      const textResponse = json.candidates[0].content.parts[0].text;
-      return JSON.parse(textResponse);
-    } catch (e) {
-      console.error(`JSON parsing error for all tables generation:`, e);
-      throw new Error(`一括モックデータ生成レスポンスのJSON解析に失敗しました。`);
-    }
+    return this.callGeminiJsonApi<Record<string, TableRowData[]>>(
+      prompt,
+      responseSchema,
+      apiKey,
+      0.7,
+      '一括モックデータの生成'
+    );
   }
 
-  private async calculateAllTablesDerivations(
-    tables: Table[],
-    relationships: Relationship[],
-    allGeneratedData: Record<string, any[]>,
-    apiKey: string,
-    otherInstructions = ''
-  ): Promise<any> {
-    const prompt = buildAllTablesDerivationPrompt(tables, allGeneratedData, otherInstructions);
-    const responseSchema = buildAllTablesDerivationSchema(tables, relationships);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${getModel()}:generateContent?key=${apiKey}`;
-
-    const response = await this.fetchWithRetry(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: responseSchema,
-          temperature: 0.1
-        }
-      })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error(`Gemini API Error for all tables derivation:`, errText);
-      throw new Error(`一括導出計算に失敗しました (${response.status})`);
-    }
-
-    const json = await response.json();
-    try {
-      const textResponse = json.candidates[0].content.parts[0].text;
-      return JSON.parse(textResponse);
-    } catch (e) {
-      console.error(`JSON parsing error for all tables derivation:`, e);
-      throw new Error(`一括導出計算レスポンスのJSON解析に失敗しました。`);
-    }
-  }
-
-  private async fetchWithRetry(url: string, options: any, maxRetries = 3): Promise<Response> {
+  private async fetchWithRetry(url: string, options: RequestInit, maxRetries = 3): Promise<Response> {
     let delay = 10000;
     for (let i = 0; i < maxRetries; i++) {
       try {
@@ -397,16 +342,16 @@ export class GeminiAiClient implements AiClient {
               const errMsg = errJson?.error?.message || "";
               const lowerMsg = errMsg.toLowerCase();
               if (
-                lowerMsg.includes("day") || 
-                lowerMsg.includes("daily") || 
-                lowerMsg.includes("quota") || 
-                lowerMsg.includes("limit") || 
+                lowerMsg.includes("day") ||
+                lowerMsg.includes("daily") ||
+                lowerMsg.includes("quota") ||
+                lowerMsg.includes("limit") ||
                 lowerMsg.includes("exhausted")
               ) {
                 console.error(`[Gemini API] 利用上限（Quota Exceeded/Limit）に達したため、リトライを中止します: ${errMsg}`);
                 return response;
               }
-            } catch (jsonErr) {
+            } catch {
               // Ignore parse error
             }
           }
@@ -416,13 +361,14 @@ export class GeminiAiClient implements AiClient {
           }
           console.warn(`[Gemini API] ステータス ${response.status} を検出。${delay}ms 待機して自動リトライします... (試行 ${i + 1}/${maxRetries})`);
           await new Promise(resolve => setTimeout(resolve, delay));
-          delay = Math.min(delay * 2.0, 60000); // 最大でも60秒以上は増やさない
+          delay = Math.min(delay * 2.0, 60000);
           continue;
         }
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (i === maxRetries - 1) throw err;
-        console.warn(`[Gemini API] 通信エラー: ${err.message}。${delay}ms 後に自動リトライします... (試行 ${i + 1}/${maxRetries})`);
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[Gemini API] 通信エラー: ${msg}。${delay}ms 後に自動リトライします... (試行 ${i + 1}/${maxRetries})`);
         await new Promise(resolve => setTimeout(resolve, delay));
         delay = Math.min(delay * 2.0, 60000);
       }
@@ -443,17 +389,16 @@ export class GeminiAiClient implements AiClient {
     }
 
     const data = await response.json();
-    const rawModels: any[] = data.models || [];
+    const rawModels: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }> = data.models || [];
 
-    // generateContent をサポートし、かつ 'gemini' を含むモデルを抽出
     const geminiModels = rawModels.filter(m => {
-      const name: string = m.name || '';
-      const methods: string[] = m.supportedGenerationMethods || [];
+      const name = m.name || '';
+      const methods = m.supportedGenerationMethods || [];
       return name.includes('gemini') && methods.includes('generateContent');
     });
 
     const modelOptions = geminiModels.map(m => {
-      const modelId = m.name.replace(/^models\//, '');
+      const modelId = (m.name || '').replace(/^models\//, '');
       const displayName = m.displayName || modelId;
       return {
         value: modelId,
@@ -461,7 +406,6 @@ export class GeminiAiClient implements AiClient {
       };
     });
 
-    // 新しいモデル名が上位に来るよう降順ソート
     modelOptions.sort((a, b) => b.value.localeCompare(a.value));
 
     return modelOptions;

@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Loader2, LinkIcon } from './Icons';
 import { RelationshipLines } from './RelationshipLines';
 import { TableNode } from './TableNode';
-import { Table, Relationship } from '../domain/models';
+import { Table, Relationship } from '../../../../domain/models';
 
 interface CanvasProps {
     canvasRef: React.RefObject<HTMLDivElement | null>;

@@ -17,8 +17,6 @@ export interface Column {
   isVisible: boolean;
   valueDomain?: string;
   constraint?: string;
-  isSelfContainedDependent?: boolean;
-  isFirstPhaseCalculable?: boolean;
   // 値オブジェクト関連
   parentColumnId?: string;
   isVoProperty?: boolean;

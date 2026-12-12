@@ -1,19 +1,18 @@
 import { ProjectRepository } from '../../ports/outbound/ProjectRepository';
 import { ProjectData } from '../../domain/models';
+import { STORAGE_KEYS } from '../../constants';
 
 export class LocalStorageProjectRepository implements ProjectRepository {
-  private STORAGE_KEY = 'schema-designer-autosave-v1';
-
   async save(data: ProjectData): Promise<void> {
     const serialized = JSON.stringify({
       ...data,
       updatedAt: new Date().toISOString()
     });
-    localStorage.setItem(this.STORAGE_KEY, serialized);
+    localStorage.setItem(STORAGE_KEYS.PROJECT_AUTOSAVE, serialized);
   }
 
   async load(): Promise<ProjectData | null> {
-    const raw = localStorage.getItem(this.STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEYS.PROJECT_AUTOSAVE);
     if (!raw) return null;
 
     try {

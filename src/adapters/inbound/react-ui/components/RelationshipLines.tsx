@@ -1,6 +1,6 @@
 import React from 'react';
 import { calculateRelationshipPath } from '../utils/layoutUtils';
-import { Relationship, Table } from '../../../domain/models';
+import { Relationship, Table } from '../../../../domain/models';
 
 interface RelationshipLinesProps {
     relationships: Relationship[];
