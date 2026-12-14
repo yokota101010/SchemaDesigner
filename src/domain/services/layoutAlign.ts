@@ -217,3 +217,52 @@ export const toggleAllTablesMinimize = (tables: Table[], activeTab: 'main' | 'su
   });
 };
 
+/**
+ * AIサンプルデータの一括反映などにより複数テーブルの行数が同時に変化した際、
+ * ビュー（メイン／サブ）ごとに同じY座標の段をまとめて最大表示行数の増減分だけ
+ * 下方テーブルのY座標を自動調整します。
+ */
+export const adjustTablesYOnBulkRowsUpdate = (prevTables: Table[], nextTables: Table[]): Table[] => {
+  const ROW_HEIGHT = 26;
+  const prevMap = new Map(prevTables.map(t => [t.id, t]));
+  const newYMap = new Map<string, number>();
+
+  const panes: Array<'main' | 'sub'> = ['main', 'sub'];
+  panes.forEach(pane => {
+    const paneTables = nextTables.filter(t => pane === 'sub' ? t.viewPane === 'sub' : t.viewPane !== 'sub');
+    if (paneTables.length === 0) return;
+
+    // 同じ元のY座標を持つテーブルを段ごとにグループ化
+    const yGroups = new Map<number, Array<{ table: Table; prevVisibleRows: number; nextVisibleRows: number }>>();
+    paneTables.forEach(nextTable => {
+      const prevTable = prevMap.get(nextTable.id);
+      const baseY = prevTable ? prevTable.y : nextTable.y;
+      const prevVisibleRows = prevTable ? (prevTable.isMinimized ? 0 : prevTable.rows.length) : 0;
+      const nextVisibleRows = nextTable.isMinimized ? 0 : nextTable.rows.length;
+
+      const group = yGroups.get(baseY) || [];
+      group.push({ table: nextTable, prevVisibleRows, nextVisibleRows });
+      yGroups.set(baseY, group);
+    });
+
+    const sortedYs = Array.from(yGroups.keys()).sort((a, b) => a - b);
+    let cumulativeShift = 0;
+
+    sortedYs.forEach(baseY => {
+      const group = yGroups.get(baseY)!;
+      group.forEach(({ table }) => {
+        newYMap.set(table.id, Math.max(0, baseY + cumulativeShift));
+      });
+
+      const prevMaxRows = Math.max(...group.map(item => item.prevVisibleRows));
+      const nextMaxRows = Math.max(...group.map(item => item.nextVisibleRows));
+      cumulativeShift += (nextMaxRows - prevMaxRows) * ROW_HEIGHT;
+    });
+  });
+
+  return nextTables.map(t => {
+    const adjustedY = newYMap.get(t.id);
+    return adjustedY !== undefined ? { ...t, y: adjustedY } : t;
+  });
+};
+

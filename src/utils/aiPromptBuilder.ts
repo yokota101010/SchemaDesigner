@@ -128,6 +128,13 @@ export const buildAllTablesPrompt = (
 ): string => {
   let prompt = `You are an expert database administrator. Your task is to generate realistic mock data for all tables in a relational database simultaneously, maintaining strict referential integrity and semantic consistency across tables.\n\n`;
 
+  const hasAnyDependentConstraint = tables.some(t =>
+    t.columns.some(c => {
+      const isVoParent = t.columns.some(x => x.parentColumnId === c.id);
+      return !isVoParent && isDependentAttribute(c.attributeType) && Boolean(c.constraint && c.constraint.trim() !== '');
+    })
+  );
+
   prompt += `### Database Schema Definitions:\n`;
   tables.forEach(table => {
     prompt += `- Table: '${table.name}' (ID: '${table.id}')\n`;
@@ -147,6 +154,23 @@ export const buildAllTablesPrompt = (
       const typeDesc = getColumnTypeDescription(c, tables);
       prompt += `    - Column ID: '${c.id}', Physics Name: '${c.name}', Type: '${typeDesc}', PK: ${c.isPk}, UQ: ${isColUnique}, FK: ${c.isFk}${formatColumnDomainAndConstraint(c)}\n`;
     });
+
+    if (hasAnyDependentConstraint) {
+      const dependentCols = table.columns.filter(c => {
+        const isVoParent = table.columns.some(x => x.parentColumnId === c.id);
+        return !isVoParent && isDependentAttribute(c.attributeType);
+      });
+      if (dependentCols.length > 0) {
+        prompt += `  * Derived Columns (Reference only for back-calculation - DO NOT output these columns in this step):\n`;
+        dependentCols.forEach(c => {
+          prompt += `    - Column '${c.name}' (Formula: [${c.derivation || ''}])`;
+          if (c.constraint && c.constraint.trim() !== '') {
+            prompt += ` --> MUST SATISFY Correlation Constraint: "${c.constraint}"`;
+          }
+          prompt += `\n`;
+        });
+      }
+    }
 
     const parentRows = parentData[table.id] || [];
     const existingRows = isMasterTable(table) ? (table.rows || []) : parentRows;

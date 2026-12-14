@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { STORAGE_KEYS } from '../../../../constants';
 import { Table, Relationship, ValueObjectPreset } from '../../../../domain/models';
+import { adjustTablesYOnBulkRowsUpdate } from '../../../../domain/services/layoutAlign';
 import { AiClient } from '../../../../ports/outbound/AiClient';
 
 interface UseAiMockGenerationParams {
@@ -68,8 +69,8 @@ export const useAiMockGeneration = ({
         valueObjects
       );
 
-      setTables(prevTables =>
-        prevTables.map(table => {
+      setTables(prevTables => {
+        const updatedTables = prevTables.map(table => {
           const newRows = generatedData[table.id];
           if (newRows && Array.isArray(newRows)) {
             const formattedRows = newRows.map((row, idx) => ({
@@ -83,8 +84,9 @@ export const useAiMockGeneration = ({
             };
           }
           return table;
-        })
-      );
+        });
+        return adjustTablesYOnBulkRowsUpdate(prevTables, updatedTables);
+      });
 
       alert("AIによるサンプルデータの生成が完了しました！");
     } catch (error: unknown) {

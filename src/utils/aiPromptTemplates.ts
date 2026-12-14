@@ -34,8 +34,9 @@ export const AI_PROMPT_GENERATION_RULES = (rowCount: number, pkColumnId: string)
      - If a child table references a Foreign Key value (single or composite) that does NOT currently exist in the parent table, you MUST automatically detect and generate the missing parent row in the parent table to satisfy 100% referential integrity.
    - **[Dynamic Synchronization]**: If you detect that the parent table data (in "Referenced Parent Tables Data") has NEW primary keys that are NOT present in this table's "Existing Mock Data" (e.g. a new category code like "104" or "娯楽費" was added to the parent master), you MUST automatically and dynamically GENERATE new matching child rows in this table for those new keys to ensure complete semantic continuity.
    - **[Dynamic Cleanup]**: Conversely, if any keys present in this table's "Existing Mock Data" are no longer present in the parent table's keys (e.g. a category was deleted), you MUST completely DELETE/OMIT those orphaned rows from your output rows.
-3. **Derived/Computed Items**:
-   - For derived columns, calculate and populate their values based on the referenced parent row.
+3. **Derived Column Constraints (CRITICAL)**:
+   - Do NOT include derived columns in the JSON output for this step (they will be computed in the next step).
+   - However, if any derived columns have Correlation Constraints (e.g., upper/lower bounds on sums, margins, totals), you MUST back-calculate and choose independent column values (such as quantities, work hours, man-months, unit prices, dates, etc.) so that all derived column constraints will be strictly satisfied once the formulas are evaluated.
 4. **Primary Key Uniqueness**: Ensure all generated rows have unique values for the primary key ('${pkColumnId}').
 5. **Key Names**: Populate the JSON fields precisely using the Column IDs (like 'b1', 'e2', 't4', etc.) as the object keys.
 `;
