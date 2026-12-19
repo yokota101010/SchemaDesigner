@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > この仕様書は DB Architect (Schema Designer) から自動出力されました。
-> 出力日時: 2026/12/15 7:09:22
+> 出力日時: 2026/12/19 18:17:54
 
 ## 1. ドメイン集約 (Domain Aggregates)
 
@@ -13,11 +13,9 @@
 
 ### 集約: 案件
 - 👑 **集約ルート (Aggregate Root)**: `案件`
-- 🔗 **集約メンバー (Members)**: `案件明細`
 
 ### 集約: 発注
 - 👑 **集約ルート (Aggregate Root)**: `発注`
-- 🔗 **集約メンバー (Members)**: `注文明細`
 
 ### 集約: 月別案件社員工数
 - 👑 **集約ルート (Aggregate Root)**: `月別案件社員工数`
@@ -37,13 +35,8 @@
 ### 集約: その他経費
 - 👑 **集約ルート (Aggregate Root)**: `その他経費`
 
-### 集約: 社員単価
-- 👑 **集約ルート (Aggregate Root)**: `社員時間単価`
-- 🔗 **集約メンバー (Members)**: `月別社員時間単価`
-
-### 集約: 要員単価
+### 集約: 要員別月単価
 - 👑 **集約ルート (Aggregate Root)**: `要員別月単価`
-- 🔗 **集約メンバー (Members)**: `月別要員月単価`
 
 ### 集約: 月別案件明細原価
 - 👑 **集約ルート (Aggregate Root)**: `月別案件明細原価`
@@ -57,8 +50,20 @@
 ### 集約: 月別社員工数サマリ
 - 👑 **集約ルート (Aggregate Root)**: `月別社員工数サマリ`
 
-### 集約: new_table
-- (所属するテーブルはありません)
+### 集約: 月別社員時間単価
+- 👑 **集約ルート (Aggregate Root)**: `月別社員時間単価`
+
+### 集約: 社員時間単価
+- 👑 **集約ルート (Aggregate Root)**: `社員時間単価`
+
+### 集約: 月別要員月単価
+- 👑 **集約ルート (Aggregate Root)**: `月別要員月単価`
+
+### 集約: 案件明細
+- 👑 **集約ルート (Aggregate Root)**: `案件明細`
+
+### 集約: 注文明細
+- 👑 **集約ルート (Aggregate Root)**: `注文明細`
 
 ## 2. 値オブジェクト定義 (Value Objects)
 
@@ -3446,12 +3451,8 @@ SCHEMA_DESIGNER_METADATA_START
       "name": "その他経費"
     },
     {
-      "id": "agg_auto_1784919720923_zw9wsxrf3",
-      "name": "社員単価"
-    },
-    {
       "id": "agg_auto_1784935894457_3dnt2i8u9",
-      "name": "要員単価"
+      "name": "要員別月単価"
     },
     {
       "id": "agg_auto_1784937355795_lbdc83qqu",
@@ -3470,14 +3471,30 @@ SCHEMA_DESIGNER_METADATA_START
       "name": "月別社員工数サマリ"
     },
     {
-      "id": "agg_auto_1797085959112_3jwuq0c2e",
-      "name": "new_table"
+      "id": "agg_1797659303023",
+      "name": "月別社員時間単価"
+    },
+    {
+      "id": "agg_auto_1797659367794_okzamunga",
+      "name": "社員時間単価"
+    },
+    {
+      "id": "agg_1797659462160",
+      "name": "月別要員月単価"
+    },
+    {
+      "id": "agg_1797659755798",
+      "name": "案件明細"
+    },
+    {
+      "id": "agg_1797671617442",
+      "name": "注文明細"
     }
   ],
   "aggregateData": {
     "table_1784066301594": {
-      "aggregateId": "agg_auto_1784066610125_et9mc40up",
-      "role": "M"
+      "aggregateId": "agg_1797659755798",
+      "role": "R"
     },
     "table_1784066570927": {
       "aggregateId": "agg_auto_1784066570929_sd3mtcykt",
@@ -3516,28 +3533,24 @@ SCHEMA_DESIGNER_METADATA_START
       "role": "R"
     },
     "table_1784119020695": {
-      "aggregateId": "agg_auto_1784071225187_l0drbdm9c",
-      "role": "M"
+      "aggregateId": "agg_1797671617442",
+      "role": "R"
     },
     "table_1784156565504": {
       "aggregateId": "agg_auto_1784156565506_gs7mdgk16",
       "role": "R"
     },
-    "table_1784918946090": {
-      "aggregateId": "agg_auto_1784919720923_zw9wsxrf3",
-      "role": "R"
-    },
     "table_1784919720920": {
-      "aggregateId": "agg_auto_1784919720923_zw9wsxrf3",
-      "role": "M"
+      "aggregateId": "agg_1797659303023",
+      "role": "R"
     },
     "table_1784935894445": {
       "aggregateId": "agg_auto_1784935894457_3dnt2i8u9",
       "role": "R"
     },
     "table_1784936085661": {
-      "aggregateId": "agg_auto_1784935894457_3dnt2i8u9",
-      "role": "M"
+      "aggregateId": "agg_1797659462160",
+      "role": "R"
     },
     "table_1784937355783": {
       "aggregateId": "agg_auto_1784937355795_lbdc83qqu",
@@ -3549,6 +3562,10 @@ SCHEMA_DESIGNER_METADATA_START
     },
     "table_1784938528466": {
       "aggregateId": "agg_auto_1784938528491_obaj1kg27",
+      "role": "R"
+    },
+    "table_1784918946090": {
+      "aggregateId": "agg_auto_1797659367794_okzamunga",
       "role": "R"
     }
   },
@@ -3574,7 +3591,7 @@ SCHEMA_DESIGNER_METADATA_START
     "table_1784938031808"
   ],
   "version": "1.3",
-  "exportedAt": "2026-12-14T22:09:22.249Z"
+  "exportedAt": "2026-12-19T09:17:54.145Z"
 }
 SCHEMA_DESIGNER_METADATA_END
 -->
